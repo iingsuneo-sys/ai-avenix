@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AVENIX BOT — WhatsApp AI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    :root {
+      --wa-bg: #0b141a;
+      --wa-panel: #111b21;
+      --wa-header: #202c33;
+      --wa-input: #2a3942;
+      --wa-bubble-in: #202c33;
+      --wa-bubble-out: #005c4b;
+      --wa-accent: #00a884;
+      --wa-accent-dim: rgba(0, 168, 132, 0.15);
+      --wa-text: #e9edef;
+      --wa-text-sub: #8696a0;
+      --wa-border: #222d34;
+      --wa-tick: #53bdeb;
+      --radius-bubble: 9px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: #040b0f;
+      color: var(--wa-text);
+      height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background: radial-gradient(ellipse at 20% 0%, rgba(0,168,132,0.07), transparent 50%),
+                  radial-gradient(ellipse at 80% 100%, rgba(0,168,132,0.05), transparent 50%);
+      pointer-events: none;
+    }
+
+    /* ===== Phone frame ===== */
+    .phone {
+      width: 100%; max-width: 440px; height: min(92vh, 780px);
+      background: var(--wa-bg);
+      border: 1px solid var(--wa-border);
+      border-radius: 22px;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.55);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      position: relative; z-index: 1;
+    }
+    @media (max-width: 500px) {
+      body { padding: 0; }
+      .phone { max-width: 100%; height: 100vh; border-radius: 0; border: none; }
+    }
+
+    /* ===== Header ===== */
+    .wa-header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 16px;
+      background: var(--wa-header);
+      flex-shrink: 0;
+    }
+    .wa-avatar {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--wa-accent), #017561);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 17px; color: #0b141a;
+      flex-shrink: 0; position: relative;
+    }
+    .wa-avatar::after {
+      content: ''; position: absolute; bottom: 0; right: 0;
+      width: 11px; height: 11px; background: #22c55e;
+      border: 2.5px solid var(--wa-header); border-radius: 50%;
+    }
+    .wa-header-info { flex: 1; min-width: 0; }
+    .wa-header-info h1 {
+      font-size: 15.5px; font-weight: 700; letter-spacing: -0.2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .wa-header-sub {
+      font-size: 11.5px; color: var(--wa-text-sub); margin-top: 1px;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .mode-tag {
+      background: var(--wa-accent-dim); color: var(--wa-accent);
+      font-size: 10px; font-weight: 700; padding: 1px 7px;
+      border-radius: 5px; text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .wa-header-btn {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: none; background: transparent; color: var(--wa-text-sub);
+      cursor: pointer; font-size: 15px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s, color 0.2s;
+    }
+    .wa-header-btn:hover { background: rgba(255,255,255,0.06); color: var(--wa-text); }
+
+    /* ===== Encryption notice ===== */
+    .enc-notice {
+      margin: 10px 14px;
+      background: #182229;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 11px; color: var(--wa-text-sub); text-align: center;
+      line-height: 1.5;
+    }
+    .enc-notice i { color: var(--wa-accent); margin-right: 5px; }
+
+    /* ===== Messages ===== */
+    .chat-area {
+      flex: 1; overflow-y: auto; padding: 4px 14px 10px;
+      display: flex; flex-direction: column; gap: 3px;
+      scroll-behavior: smooth;
+    }
+    .chat-area::-webkit-scrollbar { width: 4px; }
+    .chat-area::-webkit-scrollbar-track { background: transparent; }
+    .chat-area::-webkit-scrollbar-thumb { background: #2a3942; border-radius: 10px; }
+
+    .date-chip {
+      align-self: center;
+      background: #182229; color: var(--wa-text-sub);
+      font-size: 10.5px; padding: 4px 12px; border-radius: 8px;
+      margin: 8px 0; font-weight: 600;
+    }
+
+    .row {
+      display: flex; max-width: 82%;
+      animation: pop 0.28s cubic-bezier(0.16,1,0.3,1) both;
+      margin-top: 2px;
+    }
+    .row.out { align-self: flex-end; }
+    .row.in { align-self: flex-start; }
+    @keyframes pop {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .bubble {
+      padding: 7px 9px 6px;
+      border-radius: var(--radius-bubble);
+      font-size: 13.5px; line-height: 1.55;
+      position: relative;
+      word-wrap: break-word; overflow-wrap: break-word;
+      box-shadow: 0 1px 1px rgba(0,0,0,0.18);
+    }
+    .row.in .bubble {
+      background: var(--wa-bubble-in);
+      border-top-left-radius: 2px;
+    }
+    .row.out .bubble {
+      background: var(--wa-bubble-out);
+      border-top-right-radius: 2px;
+    }
+
+    .meta {
+      display: flex; align-items: center; justify-content: flex-end; gap: 4px;
+      font-size: 10px; color: var(--wa-text-sub);
+      margin-top: 2px; user-select: none;
+    }
+    .ticks { color: var(--wa-tick); font-size: 11px; letter-spacing: -3px; }
+
+    .bubble .cmd { color: var(--wa-accent); font-weight: 700; }
+    .bubble code {
+      background: rgba(0,0,0,0.28); padding: 1px 6px;
+      border-radius: 4px; font-size: 12px;
+      font-family: 'Consolas', 'Menlo', monospace;
+      color: #6ee7b7;
+    }
+    .bubble a { color: var(--wa-tick); text-decoration: none; }
+    .bubble a:hover { text-decoration: underline; }
+
+    /* daftar poin & menu di dalam bubble */
+    .b-list { list-style: none; margin: 4px 0 2px; }
+    .b-list li {
+      padding-left: 16px; position: relative; margin: 3px 0;
+    }
+    .b-list li::before {
+      content: '•'; position: absolute; left: 3px;
+      color: var(--wa-accent); font-weight: 700;
+    }
+    .b-title {
+      font-weight: 700; font-size: 12.5px; color: var(--wa-accent);
+      margin: 8px 0 2px; text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .b-title:first-child { margin-top: 0; }
+    .b-src {
+      margin-top: 6px; padding-top: 6px;
+      border-top: 1px dashed rgba(255,255,255,0.12);
+      font-size: 11.5px;
+    }
+    .b-src a { display: block; margin-top: 2px; word-break: break-all; }
+
+    /* blok kode */
+    .code-wrap {
+      background: #0d1117; border: 1px solid #1f2a33;
+      border-radius: 8px; margin: 6px 0 2px; overflow: hidden;
+    }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 5px 10px; background: #161b22;
+      font-size: 10.5px; color: var(--wa-text-sub);
+    }
+    .copy-btn {
+      border: none; background: var(--wa-accent-dim); color: var(--wa-accent);
+      font-size: 10.5px; font-weight: 700; padding: 3px 10px;
+      border-radius: 5px; cursor: pointer; font-family: inherit;
+      transition: background 0.2s;
+    }
+    .copy-btn:hover { background: rgba(0,168,132,0.3); }
+    .code-block {
+      margin: 0; padding: 10px 12px;
+      font-family: 'Consolas', 'Menlo', monospace;
+      font-size: 11px; line-height: 1.6;
+      color: #c9d1d9;
+      max-height: 240px; overflow: auto; white-space: pre;
+    }
+    .code-block::-webkit-scrollbar { width: 4px; }
+    .code-block::-webkit-scrollbar-thumb { background: #2a3942; border-radius: 8px; }
+
+    /* typing */
+    .typing-row { display: flex; align-self: flex-start; margin-top: 2px; }
+    .typing-bubble {
+      background: var(--wa-bubble-in); border-radius: var(--radius-bubble);
+      border-top-left-radius: 2px; padding: 10px 14px;
+      display: flex; gap: 4px; align-items: center;
+      box-shadow: 0 1px 1px rgba(0,0,0,0.18);
+    }
+    .typing-bubble span {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--wa-text-sub);
+      animation: tdot 1.3s ease-in-out infinite;
+    }
+    .typing-bubble span:nth-child(2) { animation-delay: 0.15s; }
+    .typing-bubble span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes tdot {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
+      30% { transform: translateY(-4px); opacity: 1; }
+    }
+
+    /* ===== Quick chips ===== */
+    .chips-bar {
+      display: flex; gap: 7px; padding: 8px 14px;
+      overflow-x: auto; flex-shrink: 0;
+      scrollbar-width: none;
+    }
+    .chips-bar::-webkit-scrollbar { display: none; }
+    .chip {
+      flex-shrink: 0;
+      background: var(--wa-header); color: var(--wa-text-sub);
+      border: 1px solid var(--wa-border);
+      font-size: 12px; font-weight: 600; font-family: inherit;
+      padding: 6px 13px; border-radius: 20px; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .chip:hover { background: var(--wa-accent-dim); color: var(--wa-accent); border-color: var(--wa-accent); }
+
+    /* ===== Input ===== */
+    .input-bar {
+      display: flex; align-items: flex-end; gap: 8px;
+      padding: 8px 12px 14px; background: var(--wa-panel);
+      flex-shrink: 0;
+    }
+    .input-shell {
+      flex: 1; display: flex; align-items: flex-end;
+      background: var(--wa-input); border-radius: 22px;
+      padding: 8px 14px; gap: 8px;
+      transition: box-shadow 0.2s;
+    }
+    .input-shell:focus-within { box-shadow: 0 0 0 2px var(--wa-accent-dim); }
+    .input-shell textarea {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: var(--wa-text); font-family: inherit; font-size: 13.5px;
+      resize: none; max-height: 96px; line-height: 1.45;
+    }
+    .input-shell textarea::placeholder { color: var(--wa-text-sub); }
+    .send-btn {
+      width: 42px; height: 42px; border-radius: 50%;
+      border: none; background: var(--wa-accent); color: #0b141a;
+      font-size: 15px; cursor: pointer; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.2s, background 0.2s, opacity 0.2s;
+    }
+    .send-btn:hover { transform: scale(1.07); }
+    .send-btn:active { transform: scale(0.93); }
+    .send-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+    /* toast */
+    .toast {
+      position: absolute; top: 64px; left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: var(--wa-header); border: 1px solid var(--wa-border);
+      color: var(--wa-text); font-size: 12px; font-weight: 600;
+      padding: 8px 18px; border-radius: 20px;
+      opacity: 0; pointer-events: none; z-index: 50;
+      transition: all 0.3s cubic-bezier(0.16,1,0.3,1);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast i { color: var(--wa-accent); margin-right: 6px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="phone">
+
+    <header class="wa-header">
+      <div class="wa-avatar">A</div>
+      <div class="wa-header-info">
+        <h1>AVENIX BOT</h1>
+        <div class="wa-header-sub">
+          online <span style="opacity:0.4">&middot;</span> mode: <span class="mode-tag" id="modeTag">santai</span>
+        </div>
+      </div>
+      <button class="wa-header-btn" onclick="runCommand('.menu')" title="Menu" aria-label="Buka menu"><i class="fa-solid fa-bars"></i></button>
+      <button class="wa-header-btn" onclick="clearChat()" title="Hapus chat" aria-label="Hapus chat"><i class="fa-solid fa-trash-can"></i></button>
+    </header>
+
+    <div class="enc-notice">
+      <i class="fa-solid fa-lock"></i>Demo bot lokal — semua jawaban dibuat di browser, .google membuka pencarian asli
+    </div>
+
+    <main class="chat-area" id="chatArea" role="log" aria-label="Pesan"></main>
+
+    <div class="chips-bar">
+      <button class="chip" onclick="runCommand('.menu')"><i class="fa-solid fa-list" style="margin-right:5px"></i>.menu</button>
+      <button class="chip" onclick="runCommand('.ping')">.ping</button>
+      <button class="chip" onclick="runCommand('.ai apa itu AI')">.ai AI</button>
+      <button class="chip" onclick="runCommand('.google cuaca hari ini')">.google cuaca</button>
+      <button class="chip" onclick="runCommand('.kode landing page')">.kode landing</button>
+      <button class="chip" onclick="runCommand('.mode hacker')">.mode hacker</button>
+    </div>
+
+    <footer class="input-bar">
+      <div class="input-shell">
+        <textarea id="input" rows="1" placeholder="Ketik pesan atau perintah (.menu)"
+          aria-label="Tulis pesan"
+          onkeydown="onKey(event)" oninput="autoGrow(this); toggleSend()"></textarea>
+      </div>
+      <button class="send-btn" id="sendBtn" onclick="send()" disabled aria-label="Kirim">
+        <i class="fa-solid fa-paper-plane"></i>
+      </button>
+    </footer>
+
+    <div class="toast" id="toast"><i class="fa-solid fa-circle-check"></i><span id="toastMsg"></span></div>
+  </div>
+
+  <script>
+    /* ================= STATE ================= */
+    let busy = false;
+    let currentMode = 'santai';
+    const chatArea = document.getElementById('chatArea');
+    const input = document.getElementById('input');
+    const sendBtn = document.getElementById('sendBtn');
+
+    /* ================= MODES ================= */
+    const modes = {
+      santai: { tag: 'santai', chit: ['Wokeh! Ada yang bisa dibantu? 😎', 'Siap, tanya aja langsung 🤙', 'Hadir! ketik .menu kalau bingung 👌'] },
+      formal: { tag: 'formal', chit: ['Baik, silakan sampaikan pertanyaan Anda.', 'Siap membantu. Gunakan perintah .menu bila diperlukan.', 'Ada yang dapat saya bantu?'] },
+      genie:  { tag: 'genie',  chit: ['Poof! 💫 Sebutkan keinginanmu...', 'Lampu ajaib menyala ✨ Ada yang bisa kubantu?', 'Satu permintaan satu jawaban, silakan! 🧞'] },
+      hacker: { tag: 'hacker', chit: ['$> system ready. input query.', ']] akses diberikan. ketik perintah.', '$> AVENIX siap. eksekusi perintah.'] },
+    };
+
+    /* ================= KNOWLEDGE BASE (.ai / .google) ================= */
+    const KB = [
+      { keys: ['apa itu ai', 'kecerdasan buatan', 'artificial intelligence'],
+        short: [
+          'AI = sistem komputer yang bisa belajar & mengambil keputusan mirip otak manusia',
+          'Contoh harian: rekomendasi TikTok/YouTube, Google Maps, asisten suara, filter foto',
+          'Teknologi intinya: Machine Learning — belajar dari data, bukan diprogram langsung'
+        ],
+        extra: [
+          'Jenis utama: ANI (AI sempit, semua AI sekarang), AGI (setara manusia, belum ada), ASI (lebih pintar dari manusia, spekulatif)',
+          'Cara kerja singkat: data masuk → model mencari pola → prediksi keluar → dinilai & diperbaiki terus',
+          'Risiko yang perlu diwaspadai: bias data, deepfake, dan ketergantungan berlebihan'
+        ] },
+      { keys: ['relativitas', 'einstein'],
+        short: [
+          'Teori Einstein terdiri dari 2 bagian: Khusus (1905) & Umum (1915)',
+          'Relativitas Khusus: kecepatan cahaya konstan, waktu & ruang bisa melar/mengkerut',
+          'Relativitas Umum: gravitasi = lengkungan ruang-waktu karena massa'
+        ],
+        extra: [
+          'Bukti nyata: GPS akan meleset ~10 km/hari tanpa koreksi relativitas',
+          'E = mc&sup2; artinya massa bisa diubah jadi energi — prinsip reaktor nuklir & matahari',
+          'Konfirmasi modern: gelombang gravitasi (LIGO 2015) & foto black hole (EHT 2019)'
+        ] },
+      { keys: ['produktivitas', 'produktif'],
+        short: [
+          'Pomodoro: fokus 25 menit → istirahat 5 menit, ulangi 4x lalu rehat panjang',
+          'Eisenhower Matrix: bagi tugas jadi 4 — urgent-penting, urgent, penting, buang',
+          'Lawan multitasking: satu tugas selesai dulu, kualitas naik drastis'
+        ],
+        extra: [
+          'Time blocking: jadwalkan slot khusus di kalender untuk 1 jenis pekerjaan',
+          'Matikan notifikasi saat deep work — butuh ~23 menit untuk fokus kembali penuh',
+          'Aturan 2 menit: tugas yang bisa selesai di bawah 2 menit, kerjakan langsung'
+        ] },
+      { keys: ['belajar', 'ujian', 'hafalan'],
+        short: [
+          'Active recall: tutup buku, uji diri sendiri — 3x lebih efektif dari baca ulang',
+          'Spaced repetition: ulangi materi di hari 1, 3, 7, 14 — otak simpan jangka panjang',
+          'Feynman technique: jelaskan materi pakai bahasa sendiri seolah ke anak SD'
+        ],
+        extra: [
+          'Belajar 25 menit + tidur cukup lebih ampuh daripada begadang — memori dikonsolidasi saat tidur',
+          'Campur topik (interleaving) bikin otak lebih lentur daripada 1 topik berjam-jam',
+          'Bikin mind map sendiri lebih nempel daripada cuma copy-cat rangkasan orang'
+        ] },
+      { keys: ['javascript', 'python', 'programming', 'coding', 'ngoding'],
+        short: [
+          'Pemula: mulai Python (mudah dibaca) atau JavaScript (langsung jalan di browser)',
+          'Cara tercepat: bikin project kecil — kalkulator, to-do list, web sederhana',
+          'Gratis semua: freeCodeCamp, W3Schools, YouTube, dokumentasi resmi'
+        ],
+        extra: [
+          'Roadmap realistis: dasar (2-4 minggu) → project mini (1-2 bulan) → project serius (terus)',
+          'Debugging adalah 80% pekerjaan programmer — jangan takut error, itu guru terbaik',
+          'Biasakan baca dokumentasi resmi, skill ini yang membedakan developer jago'
+        ] },
+      { keys: ['cuaca'],
+        short: [
+          'Aku demo lokal, nggak bisa ambil data cuaca real-time',
+          'Cek akurat: BMKG (bmkg.go.id) kalau di Indonesia, atau aplikasi bawaan HP',
+          'Tips: perhatikan kelembapan + arah angin, bukan cuma suhu'
+        ],
+        extra: [
+          'Awan cumulus tebal pagi hari = potensi hujan sore',
+          'Cuaca ekstrem? Selalu patuhi imbauan BMKG/BPBD setempat'
+        ] },
+      { keys: ['kesehatan', 'sakit', 'sehat'],
+        short: [
+          'Fondasi: tidur 7-8 jam, air 2L/hari, gerak minimal 30 menit',
+          'Gejala >3 hari atau makin parah = langsung ke dokter, jangan do谷歌 dulu',
+          'Pencegahan murah: cuci tangan, vaksin rutin, kontrol tahunan'
+        ],
+        extra: [
+          'Kesehatan mental sama pentingnya — istirahat bukan kemalasan',
+          'Aku demo lokal, bukan pengganti tenaga medis profesional'
+        ] },
+      { keys: ['musik', 'lagu'],
+        short: [
+          'Musik merilis dopamin — efek mood-nya secara kimia nyata',
+          'Belajar: instrumental/lo-fi paling aman, lirik malah ganggu verbal memory',
+          'Olahraga: tempo lagu 120-140 BPM pas buat jogging'
+        ],
+        extra: [
+          'Mau eksplorasi? Mulai dari playlist "essential" satu genre, dengar 1 album full tiap minggu'
+        ] },
+    ];
+
+    /* ================= CODE TEMPLATES (.kode) ================= */
+    const TPL = {
+      landing: {
+        name: 'Landing Page Sederhana',
+        code: [
+          '<!DOCTYPE html>',
+          '<html lang="id">',
+          '<head>',
+          '  <meta charset="UTF-8">',
+          '  <title>Produk Keren</title>',
+          '  <style>',
+          '    body { margin:0; font-family:sans-serif; background:#0f172a; color:#fff; text-align:center; }',
+          '    .hero { padding:100px 20px; }',
+          '    .hero h1 { font-size:42px; margin:0 0 12px; }',
+          '    .hero p { color:#94a3b8; margin:0 0 28px; }',
+          '    .cta { background:#00a884; color:#04160f; border:none; padding:14px 34px;',
+          '           font-size:16px; font-weight:bold; border-radius:12px; cursor:pointer; }',
+          '    .cta:hover { transform:scale(1.05); }',
+          '  </style>',
+          '</head>',
+          '<body>',
+          '  <div class="hero">',
+          '    <h1>Produk Keren Kami</h1>',
+          '    <p>Cepat. Aman. Gratis dicoba.</p>',
+          '    <button class="cta" onclick="alert(\'Halo!\')">Coba Sekarang</button>',
+          '  </div>',
+          '</body>',
+          '</html>'
+        ].join('\n')
+      },
+      tombol: {
+        name: 'Tombol Keren',
+        code: [
+          '<button style="background:linear-gradient(135deg,#00a884,#017561);color:#fff;',
+          '        border:none;padding:14px 32px;font-size:16px;font-weight:bold;border-radius:14px;',
+          '        cursor:pointer;transition:all .25s;box-shadow:0 8px 20px rgba(0,168,132,.35)"',
+          '  onmouseover="this.style.transform=\'translateY(-3px)\'"',
+          '  onmouseout="this.style.transform=\'none\'">',
+          '  Klik Aku!',
+          '</button>'
+        ].join('\n')
+      },
+      kartu: {
+        name: 'Kartu Profil',
+        code: [
+          '<div style="max-width:280px;background:#1e293b;border-radius:16px;padding:24px;',
+          '            text-align:center;font-family:sans-serif;color:#fff;">',
+          '  <div style="width:70px;height:70px;border-radius:50%;background:#00a884;',
+          '              margin:0 auto 12px;display:flex;align-items:center;',
+          '              justify-content:center;font-size:28px;font-weight:bold;">A</div>',
+          '  <h3 style="margin:0">Nama Kamu</h3>',
+          '  <p style="color:#94a3b8;font-size:14px;margin:6px 0 16px">Frontend Developer</p>',
+          '  <button style="background:#00a884;color:#04160f;border:none;padding:9px 22px;',
+          '                 border-radius:10px;font-weight:bold;cursor:pointer">Follow</button>',
+          '</div>'
+        ].join('\n')
+      },
+      kalkulator: {
+        name: 'Kalkulator Sederhana',
+        code: [
+          '<div style="max-width:240px;font-family:sans-serif">',
+          '  <input id="a" type="number" placeholder="Angka 1" style="width:100%;padding:8px;margin:4px 0">',
+          '  <input id="b" type="number" placeholder="Angka 2" style="width:100%;padding:8px;margin:4px 0">',
+          '  <button onclick="hitung(\'+\')" style="padding:8px 14px;margin:2px">+</button>',
+          '  <button onclick="hitung(\'-\')" style="padding:8px 14px;margin:2px">-</button>',
+          '  <button onclick="hitung(\'*\')" style="padding:8px 14px;margin:2px">&times;</button>',
+          '  <button onclick="hitung(\'/\')" style="padding:8px 14px;margin:2px">&divide;</button>',
+          '  <h2 id="hasil">Hasil: -</h2>',
+          '</div>',
+          '<script>',
+          'function hitung(op) {',
+          '  const a = parseFloat(document.getElementById("a").value);',
+          '  const b = parseFloat(document.getElementById("b").value);',
+          '  if (isNaN(a) || isNaN(b)) return alert("Isi kedua angka!");',
+          '  const h = op === "+" ? a+b : op === "-" ? a-b : op === "*" ? a*b : a/b;',
+          '  document.getElementById("hasil").textContent = "Hasil: " + h;',
+          '}',
+          '<\/script>'
+        ].join('\n')
+      },
+      jam: {
+        name: 'Jam Digital',
+        code: [
+          '<div id="jam" style="font:700 40px monospace;color:#00a884;',
+          '     background:#0f172a;padding:20px 36px;border-radius:14px;text-align:center"></div>',
+          '<script>',
+          'setInterval(() => {',
+          '  document.getElementById("jam").textContent =',
+          '    new Date().toLocaleTimeString("id-ID");',
+          '}, 1000);',
+          '<\/script>'
+        ].join('\n')
+      },
+    };
+
+    /* ================= HELPERS ================= */
+    const now = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    const today = () => new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const esc = s => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+    function toast(msg, icon) {
+      const t = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      t.querySelector('i').className = 'fa-solid ' + (icon || 'fa-circle-check');
+      t.classList.add('show');
+      clearTimeout(t._h);
+      t._h = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function autoGrow(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 96) + 'px';
+    }
+    function toggleSend() { sendBtn.disabled = !input.value.trim() || busy; }
+
+    function scrollDown() {
+      requestAnimationFrame(() => chatArea.scrollTop = chatArea.scrollHeight);
+    }
+
+    /* ================= RENDER ================= */
+    function addDateChip() {
+      const c = document.createElement('div');
+      c.className = 'date-chip';
+      c.textContent = today();
+      chatArea.appendChild(c);
+    }
+
+    function addMsg(role, html) {
+      const row = document.createElement('div');
+      row.className = 'row ' + (role === 'user' ? 'out' : 'in');
+      const tick = role === 'user' ? '<span class="ticks">&#10003;&#10003;</span>' : '';
+      row.innerHTML = '<div class="bubble">' + html +
+        '<div class="meta">' + now() + ' ' + tick + '</div></div>';
+      chatArea.appendChild(row);
+      scrollDown();
+    }
+
+    function showTyping() {
+      const d = document.createElement('div');
+      d.className = 'typing-row';
+      d.id = 'typing';
+      d.innerHTML = '<div class="typing-bubble"><span></span><span></span><span></span></div>';
+      chatArea.appendChild(d);
+      scrollDown();
+    }
+    function hideTyping() {
+      const t = document.getElementById('typing');
+      if (t) t.remove();
+    }
+
+    /* ================= BOT LOGIC ================= */
+    function bulletHTML(items, title) {
+      return (title ? '<div class="b-title">' + title + '</div>' : '') +
+        '<ul class="b-list">' + items.map(i => '<li>' + i + '</li>').join('') + '</ul>';
+    }
+
+    function findKB(q) {
+      const lower = q.toLowerCase();
+      let best = null, bestScore = 0;
+      for (const item of KB) {
+        const score = item.keys.reduce((s, k) => s + (lower.includes(k) ? k.length : 0), 0);
+        if (score > bestScore) { bestScore = score; best = item; }
+      }
+      return best;
+    }
+
+    function cmdPing() {
+      return 'PONG! Speed: 45ms | Bot: AVENIX BOT Online &#9989;';
+    }
+
+    function cmdMode(arg) {
+      const name = (arg || '').trim().toLowerCase();
+      if (!name) {
+        return 'Mode tersedia: ' + Object.keys(modes).map(m => '<b>' + m + '</b>').join(', ') +
+          '<br>Pakai: <code>.mode santai</code>';
+      }
+      if (!modes[name]) {
+        return 'Mode <b>' + esc(name) + '</b> nggak ada 😅<br>Pilihan: ' +
+          Object.keys(modes).map(m => '<b>' + m + '</b>').join(', ');
+      }
+      currentMode = name;
+      document.getElementById('modeTag').textContent = name;
+      return 'Mode diubah ke <b>' + name + '</b> &#9989;';
+    }
+
+    function cmdGoogle(q) {
+      const kb = findKB(q);
+      const points = kb
+        ? kb.short
+        : [
+            'Poin inti soal <b>' + esc(q) + '</b> — mulai dari definisi & fungsinya',
+            'Hal yang paling sering ditanyakan: cara kerja + contoh pemakaian nyata',
+            'Langkah praktis: cari sumber resmi, bandingkan 2-3 referensi, baru praktek'
+          ];
+      const gq = encodeURIComponent(q);
+      return '<div class="b-title">Hasil Pencarian: ' + esc(q) + '</div>' +
+        bulletHTML(points) +
+        '<div class="b-src"><b>Sumber:</b>' +
+        '<a href="https://www.google.com/search?q=' + gq + '" target="_blank" rel="noopener">google.com/search?q=' + esc(q) + '</a>' +
+        '<a href="https://id.wikipedia.org/wiki/Special:Search?search=' + gq + '" target="_blank" rel="noopener">id.wikipedia.org &mdash; ' + esc(q) + '</a></div>';
+    }
+
+    function cmdAI(q) {
+      const kb = findKB(q);
+      const long = /panjang|detail|lengkap|lanjut/i.test(q);
+      if (kb) {
+        let html = bulletHTML(kb.short, 'Jawaban');
+        if (long && kb.extra) html += bulletHTML(kb.extra, 'Detail Tambahan');
+        return html;
+      }
+      // fallback tetap detail, tidak pernah menolak
+      const topic = esc(q);
+      const items = [
+        '<b>' + topic + '</b> — ini topik yang bisa dibahas dari beberapa sisi',
+        'Sisi paling penting: definisinya & kenapa relevan buat kamu',
+        'Cara mendalami: pecah jadi 2-3 sub-pertanyaan, tanya ke aku satu-satu',
+        'Contoh: <code>.ai ' + topic + ' jelaskan panjang</code> buat versi detail'
+      ];
+      let html = bulletHTML(items, 'Analisis');
+      if (long) {
+        html += bulletHTML([
+          'Cari sumber resmi/terpercaya sebelum mengambil kesimpulan',
+          'Bandingkan minimal 2 pendapat berbeda biar nggak bias',
+          'Praktek langsung atau kasih contoh nyata dari pengalamanmu'
+        ], 'Langkah Lanjut');
+      }
+      return html;
+    }
+
+    function cmdMenu() {
+      return '<div class="b-title">Daftar Perintah</div>' +
+        bulletHTML([
+          '<code>.ping</code> &mdash; cek status bot',
+          '<code>.mode [nama]</code> &mdash; ganti gaya bicara (santai/formal/genie/hacker)',
+          '<code>.google [pertanyaan]</code> &mdash; ringkasan 3 poin + sumber',
+          '<code>.ai [pertanyaan]</code> &mdash; jawaban format poin-poin',
+          '<code>.kode [mau bikin apa]</code> &mdash; contoh kode HTML + cara pakai',
+          '<code>.menu</code> &mdash; tampilkan daftar ini'
+        ]);
+    }
+
+    function cmdKode(q) {
+      const lower = (q || '').toLowerCase();
+      let tpl = TPL.landing;
+      if (/tombol|button/.test(lower)) tpl = TPL.tombol;
+      else if (/kartu|card|profil/.test(lower)) tpl = TPL.kartu;
+      else if (/kalkulator|calculator/.test(lower)) tpl = TPL.kalkulator;
+      else if (/jam|clock|waktu/.test(lower)) tpl = TPL.jam;
+
+      const id = 'code' + Date.now();
+      const howto = tpl === TPL.landing
+        ? 'Copy semua kode &rarr; simpan sebagai <code>index.html</code> &rarr; buka di browser. Selesai!'
+        : 'Copy kode di dalam tag body &rarr; tempel di file HTML-mu antara <code>&lt;body&gt;</code> dan <code>&lt;/body&gt;</code>.';
+      return '<div class="b-title">Kode: ' + tpl.name + '</div>' +
+        '<div class="code-wrap"><div class="code-head"><span>HTML</span>' +
+        '<button class="copy-btn" onclick="copyCode(\'' + id + '\', this)">Copy</button></div>' +
+        '<pre class="code-block" id="' + id + '">' + esc(tpl.code) + '</pre></div>' +
+        '<div style="margin-top:6px;font-size:12.5px"><b>Cara pakai:</b> ' + howto + '</div>';
+    }
+
+    function copyCode(id, btn) {
+      const text = document.getElementById(id).textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        btn.textContent = 'Tersalin!';
+        setTimeout(() => btn.textContent = 'Copy', 1500);
+      }).catch(() => toast('Gagal copy — coba manual', 'fa-triangle-exclamation'));
+    }
+
+    function normalChat(q) {
+      const t = q.toLowerCase();
+      if (/^(halo|hai|hi|hey|pagi|siang|malam|sore)/.test(t)) return pick(modes[currentMode].chit);
+      if (/makasih|terima kasih|thanks/.test(t)) return 'Sama-sama! ' + (currentMode === 'formal' ? 'Jika ada lagi, silakan.' : 'Mampir lagi ya &#128516;');
+      if (/siapa kamu|kamu siapa|nama kamu/.test(t)) return 'Aku <b>AVENIX BOT</b> &#129302; bot AI gaya WhatsApp. Ketik <code>.menu</code> buat lihat semua kemampuanku.';
+      if (/\?$|apa|gimana|kenapa|bagaimana|cara/.test(t)) return cmdAI(q);
+      return pick(modes[currentMode].chit) + '<br><span style="font-size:11.5px;color:#8696a0">Tips: pakai <code>.ai ' + esc(q.slice(0, 30)) + '</code> biar jawabannya lebih terstruktur</span>';
+    }
+
+    /* ================= ROUTER ================= */
+    function respond(text) {
+      const t = text.trim();
+      if (t.startsWith('.ping')) return cmdPing();
+      if (t.startsWith('.mode')) return cmdMode(t.slice(5));
+      if (t.startsWith('.google')) {
+        const q = t.slice(7).trim();
+        return q ? cmdGoogle(q) : 'Contoh: <code>.google apa itu AI</code>';
+      }
+      if (t.startsWith('.ai')) {
+        const q = t.slice(3).trim();
+        return q ? cmdAI(q) : 'Contoh: <code>.ai apa itu AI</code>';
+      }
+      if (t.startsWith('.kode')) {
+        const q = t.slice(5).trim();
+        return cmdKode(q || 'landing page');
+      }
+      if (t.startsWith('.menu')) return cmdMenu();
+      if (t.startsWith('.')) return 'Perintah <code>' + esc(t.split(' ')[0]) + '</code> nggak dikenal &#128564;<br>Ketik <code>.menu</code> buat daftar lengkap.';
+      return normalChat(t);
+    }
+
+    /* ================= SEND FLOW ================= */
+    function send() {
+      const text = input.value.trim();
+      if (!text || busy) return;
+      if (!chatArea.children.length) addDateChip();
+
+      busy = true;
+      addMsg('user', esc(text).replace(/\n/g, '<br>'));
+      input.value = '';
+      input.style.height = 'auto';
+      toggleSend();
+
+      const isCmd = text.startsWith('.');
+      const thinkTime = isCmd ? 500 : 400 + Math.random() * 500;
+
+      setTimeout(() => {
+        showTyping();
+        setTimeout(() => {
+          hideTyping();
+          addMsg('bot', respond(text));
+          busy = false;
+          toggleSend();
+          input.focus();
+        }, 500 + Math.random() * 600);
+      }, thinkTime);
+    }
+
+    function runCommand(cmd) {
+      input.value = cmd;
+      toggleSend();
+      send();
+    }
+
+    function onKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    }
+
+    function clearChat() {
+      chatArea.innerHTML = '';
+      addDateChip();
+      busy = false;
+      greet();
+      toggleSend();
+      toast('Chat dibersihkan', 'fa-broom');
+    }
+
+    function greet() {
+      addMsg('bot',
+        '<b>AVENIX BOT</b> &#129302; online!<br>Halo! Aku bot AI gaya WhatsApp. ' +
+        'Ketik <code>.menu</code> buat lihat semua perintah, atau langsung tanya aja &#128526;');
+    }
+
+    /* ================= INIT ================= */
+    addDateChip();
+    greet();
+    input.focus();
+  </script>
+</body>
+</html>
